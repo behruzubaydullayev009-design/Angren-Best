@@ -39,8 +39,11 @@ main{max-width:720px;margin:auto;padding:18px 15px 105px}
 .primary{width:100%;border:0;border-radius:12px;background:var(--green);color:white;padding:14px;font-weight:800;margin-top:12px}
 .primary:disabled{opacity:.6}
 .secondary{width:100%;border:0;background:#edf3ef;color:var(--green);padding:12px;border-radius:12px;margin-top:8px;font-weight:700}
-.cartline{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
-.cartline.total{border-bottom:0;font-size:16px;font-weight:800;color:var(--green)}
+.cartline{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.citem{display:flex;align-items:center;gap:10px;min-width:0}
+.cthumb{width:48px;height:48px;border-radius:10px;background:var(--green2);display:grid;place-items:center;font-size:22px;overflow:hidden;flex:none}
+.cthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.cartline.total{border-bottom:0;font-size:16px;font-weight:800;color:var(--green);margin-top:6px}
 @media(min-width:600px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 </head>
@@ -88,13 +91,14 @@ if (tg) {
 }
 
 // Mahsulotlar ro'yxati.
-// img: repositoriya ildizidagi rasm fayli nomi (masalan "yogurt.jpg"), bo'lmasa emoji ko'rinadi.
-// price: so'mda narx. Namunaviy narxlar, o'zingizniki bilan almashtiring.
+// price: so'mda narx. 0 yoki yozilmagan bo'lsa "so'rov asosida" chiqadi.
+// img: repositoriya ildizidagi rasm fayli nomi. Fayl yo'q bo'lsa emoji chiqadi.
 const products = [
-  { id: 1, name: "Yogurt",             desc: "Turli ta’m va qadoq hajmlari", emoji: "🥛", price: 12000 },
-  { id: 2, name: "Smetana",            desc: "Sut mahsuloti",                emoji: "🥣", price: 15000 },
-  { id: 3, name: "Tvorog",             desc: "Oddiy tvorog",                 emoji: "🧀", price: 18000 },
-  { id: 4, name: "Shirin tvorog",      desc: "Turli ta’mli turlar",          emoji: "🍮", price: 20000 }
+  { id: 1, name: "Yogurt",             desc: "Turli ta’m va qadoq hajmlari", emoji: "🥛", price: 12000, img: "yogurt.jpg" },
+  { id: 2, name: "Smetana",            desc: "Sut mahsuloti",                emoji: "🥣", price: 15000, img: "smetana.jpg" },
+  { id: 3, name: "Tvorog",             desc: "Oddiy tvorog",                 emoji: "🧀", price: 18000, img: "tvorog.jpg" },
+  { id: 4, name: "Shirin tvorog",      desc: "Turli ta’mli turlar",          emoji: "🍮", price: 20000, img: "shirin-tvorog.jpg" },
+  { id: 5, name: "Boshqa mahsulotlar", desc: "Katalog keyin to‘ldiriladi",   emoji: "🧺", price: 0 }
 ];
 
 const MAX_QTY = 1000000;
@@ -108,6 +112,12 @@ function escapeAttr(s) {
   return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }
 
+// Rasm yuklanmasa, emoji ko'rsatiladi
+function picHtml(p, cls) {
+  if (!p.img) return `<span>${p.emoji}</span>`;
+  return `<img src="${escapeAttr(p.img)}" alt="${escapeAttr(p.name)}" onerror="this.parentNode.innerHTML='${p.emoji}'">`;
+}
+
 function totalQty() {
   return Object.values(cart).reduce((a, b) => a + b, 0);
 }
@@ -118,9 +128,6 @@ function totalSum() {
 
 function render() {
   document.getElementById('products').innerHTML = products.map(p => {
-    const pic = p.img
-      ? `<img src="${escapeAttr(p.img)}" alt="${escapeAttr(p.name)}">`
-      : p.emoji;
     const priceText = p.price ? 'Narx: ' + fmtPrice(p.price) : 'Narx: so‘rov asosida';
     const control = cart[p.id]
       ? `<div class="qty">
@@ -131,7 +138,7 @@ function render() {
          </div>`
       : `<button class="add" onclick="change(${p.id},1)">+ Savatchaga</button>`;
     return `<article class="card">
-      <div class="pic">${pic}</div>
+      <div class="pic">${picHtml(p)}</div>
       <div class="name">${p.name}</div>
       <div class="desc">${p.desc}</div>
       <div class="price">${priceText}</div>
@@ -148,7 +155,7 @@ function change(id, n) {
   render();
 }
 
-// Miqdor qutisiga qiymat yozilgach (bo'sh joyga bosilganda) chaqiriladi
+// Miqdor qutisiga yozilgach (bo'sh joyga bosilganda) chaqiriladi
 function setQty(id, value) {
   const n = parseInt(value, 10);
   if (!Number.isFinite(n) || n <= 0) {
@@ -161,8 +168,11 @@ function setQty(id, value) {
 
 function openCart() {
   const lines = products.filter(p => cart[p.id]).map(p => {
-    const sum = p.price ? `${fmtPrice(p.price * cart[p.id])}` : 'so‘rov asosida';
-    return `<div class="cartline"><span>${p.name} × ${cart[p.id]}</span><b>${sum}</b></div>`;
+    const sum = p.price ? fmtPrice(p.price * cart[p.id]) : 'so‘rov asosida';
+    return `<div class="cartline">
+      <div class="citem"><div class="cthumb">${picHtml(p)}</div><span>${p.name} × ${cart[p.id]}</span></div>
+      <b>${sum}</b>
+    </div>`;
   });
 
   const total = totalSum();

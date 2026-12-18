@@ -45,7 +45,7 @@ main{max-width:720px;margin:auto;padding:18px 15px 105px}.section-title{font-siz
   <label class="choice"><input type="radio" name="delivery" value="Zavoddan olib ketish"> Zavoddan olib ketish</label>
   <button class="primary" onclick="sendOrder()">Buyurtmani yuborish</button>
   <button class="secondary" onclick="closeCart()">Davom etish</button>
-  <p style="font-size:11px;color:#718078;line-height:1.4">Bu boshlang‘ich ko‘rinish. Buyurtmalarni adminga yetkazish uchun bot serveri bilan ulash keyingi bosqichda bajariladi.</p>
+  <p style="font-size:11px;color:#718078;line-height:1.4">Buyurtma adminga Telegram orqali yuboriladi.</p>
 </div></div>
 <script>
 const tg=window.Telegram?.WebApp; if(tg){tg.ready();tg.expand();try{tg.setHeaderColor('#176b4a');tg.setBackgroundColor('#f6f8f6')}catch(e){}}
@@ -64,7 +64,7 @@ function render(){
 function change(id,n){cart[id]=(cart[id]||0)+n;if(cart[id]<=0)delete cart[id];render()}
 function openCart(){const lines=products.filter(p=>cart[p.id]).map(p=>`<div class="cartline"><span>${p.name} × ${cart[p.id]}</span><b>Tanlandi</b></div>`);document.getElementById('cartitems').innerHTML=lines.length?lines.join(''):'<p style="color:#718078">Savatcha hozircha bo‘sh.</p>';document.getElementById('overlay').style.display='flex'}
 function closeCart(){document.getElementById('overlay').style.display='none'}
-function sendOrder(){
+async function sendOrder(){
  const items=products.filter(p=>cart[p.id]).map(p=>({product:p.name,quantity:cart[p.id]}));
  if(!items.length){alert('Avval mahsulot tanlang.');return}
  const shop=document.getElementById('shop').value.trim(),phone=document.getElementById('phone').value.trim();
@@ -79,11 +79,12 @@ function sendOrder(){
      headers:{'Content-Type':'application/json'},
      body:JSON.stringify({order,initData:tg?.initData||''})
    });
-   const result=await response.json();
+   const result=await response.json().catch(()=>({}));
    if(!response.ok) throw new Error(result.error||'Buyurtma yuborilmadi');
    if(tg?.showAlert) tg.showAlert('Buyurtmangiz Angren Best zavodiga yuborildi!');
    else alert('Buyurtmangiz yuborildi!');
    Object.keys(cart).forEach(k=>delete cart[k]); render(); closeCart();
+   document.getElementById('shop').value=''; document.getElementById('phone').value='';
  } catch(err) {
    alert(err.message||'Xatolik yuz berdi. Keyinroq urinib ko‘ring.');
  } finally {

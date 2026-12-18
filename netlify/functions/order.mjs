@@ -1,3 +1,12 @@
+// Narxlar serverda. Mahsulot nomi index.html dagi nom bilan bir xil bo'lishi kerak.
+// Narx o'zgarganda bu jadval va index.html dagi "price" ni birga yangilang.
+const PRICES = new Map([
+  ["Yogurt", 12000],
+  ["Smetana", 15000],
+  ["Tvorog", 18000],
+  ["Shirin tvorog", 20000],
+]);
+
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
     status,
@@ -5,6 +14,9 @@ const json = (data, status = 200) =>
   });
 
 const clean = (value, max) => String(value ?? "").trim().slice(0, max);
+
+// 1234567 -> "1 234 567"
+const fmt = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 
 export default async (req) => {
   if (req.method !== "POST") {
@@ -42,13 +54,25 @@ export default async (req) => {
   }
 
   const lines = [];
+  let total = 0;
+
   for (const item of items) {
     const product = clean(item?.product, 100);
     const quantity = Number(item?.quantity);
-    if (!product || !Number.isInteger(quantity) || quantity < 1 || quantity > 10000) {
+
+    if (!product || !Number.isInteger(quantity) || quantity < 1 || quantity > 1000000) {
       return json({ error: "Mahsulot ma'lumoti noto'g'ri" }, 400);
     }
-    lines.push(`• ${product} — ${quantity} ta`);
+
+    // Narxni faqat serverdagi jadvaldan olamiz, mijoz yuborgan narxga ishonmaymiz
+    const price = PRICES.get(product);
+    if (price === undefined) {
+      return json({ error: `Noma'lum mahsulot: ${product}` }, 400);
+    }
+
+    const sum = price * quantity;
+    total += sum;
+    lines.push(`• ${product} — ${quantity} ta × ${fmt(price)} = ${fmt(sum)} so'm`);
   }
 
   const text =
@@ -56,7 +80,8 @@ export default async (req) => {
     `Do'kon: ${shop}\n` +
     `Telefon: ${phone}\n` +
     `Olish usuli: ${delivery || "ko'rsatilmagan"}\n\n` +
-    `Mahsulotlar:\n${lines.join("\n")}`;
+    `Mahsulotlar:\n${lines.join("\n")}\n\n` +
+    `Jami: ${fmt(total)} so'm`;
 
   try {
     const tgRes = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {

@@ -27,7 +27,7 @@ main{max-width:720px;margin:auto;padding:18px 15px 105px}
 .add{border:0;background:var(--green);color:white;border-radius:11px;padding:10px;width:100%;font-weight:700;font-size:13px}
 .qty{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#f0f6f1;border-radius:11px;padding:5px}
 .qty button{border:0;background:white;border-radius:8px;width:34px;height:32px;font-size:18px;color:var(--green);font-weight:700}
-.qty input{width:70px;text-align:center;border:1px solid var(--line);border-radius:8px;padding:5px;font:inherit;font-weight:700;color:var(--ink);background:white}
+.qty input{width:90px;text-align:center;border:1px solid var(--line);border-radius:8px;padding:5px;font:inherit;font-weight:700;color:var(--ink);background:white}
 .notice{margin-top:16px;padding:12px;border-radius:13px;background:#fff8e8;color:#75551b;font-size:12px;line-height:1.45}
 .bottom{position:fixed;bottom:0;left:0;right:0;background:#ffffffed;backdrop-filter:blur(12px);padding:12px 15px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 .bottom button{display:flex;justify-content:space-between;align-items:center;max-width:690px;margin:auto;width:100%;border:0;border-radius:14px;background:var(--green);color:white;padding:15px 17px;font-weight:800;font-size:15px}
@@ -40,6 +40,7 @@ main{max-width:720px;margin:auto;padding:18px 15px 105px}
 .primary:disabled{opacity:.6}
 .secondary{width:100%;border:0;background:#edf3ef;color:var(--green);padding:12px;border-radius:12px;margin-top:8px;font-weight:700}
 .cartline{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.cartline.total{border-bottom:0;font-size:16px;font-weight:800;color:var(--green)}
 @media(min-width:600px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 </head>
@@ -55,7 +56,7 @@ main{max-width:720px;margin:auto;padding:18px 15px 105px}
   <div class="section-title">Mahsulotlar</div>
   <div class="hint">Kerakli mahsulotni tanlab, miqdorini kiriting.</div>
   <div class="grid" id="products"></div>
-  <div class="notice">Narxlar zavod tomonidan tasdiqlangach ko‘rsatiladi.</div>
+  <div class="notice">Narxlar so‘mda ko‘rsatilgan. Yakuniy summa buyurtma tasdiqlanganda aniqlanadi.</div>
 </main>
 
 <div class="bottom">
@@ -88,13 +89,13 @@ if (tg) {
 
 // Mahsulotlar ro'yxati.
 // img: repositoriya ildizidagi rasm fayli nomi (masalan "yogurt.jpg"), bo'lmasa emoji ko'rinadi.
-// price: so'mda narx, bo'lmasa "so'rov asosida" yoziladi.
+// price: so'mda narx. Namunaviy narxlar, o'zingizniki bilan almashtiring.
 const products = [
-  { id: 1, name: "Yogurt",            desc: "Turli ta’m va qadoq hajmlari", emoji: "🥛" },
-  { id: 2, name: "Smetana",           desc: "Sut mahsuloti",                emoji: "🥣" },
-  { id: 3, name: "Tvorog",            desc: "Oddiy tvorog",                 emoji: "🧀" },
-  { id: 4, name: "Shirin tvorog",     desc: "Turli ta’mli turlar",          emoji: "🍮" },
-  { id: 5, name: "Boshqa mahsulotlar", desc: "Katalog keyin to‘ldiriladi",  emoji: "🧺" }
+  { id: 1, name: "Yogurt",             desc: "Turli ta’m va qadoq hajmlari", emoji: "🥛", price: 12000 },
+  { id: 2, name: "Smetana",            desc: "Sut mahsuloti",                emoji: "🥣", price: 15000 },
+  { id: 3, name: "Tvorog",             desc: "Oddiy tvorog",                 emoji: "🧀", price: 18000 },
+  { id: 4, name: "Shirin tvorog",      desc: "Turli ta’mli turlar",          emoji: "🍮", price: 20000 },
+  { id: 5, name: "Boshqa mahsulotlar", desc: "Katalog keyin to‘ldiriladi",   emoji: "🧺", price: 0 }
 ];
 
 const MAX_QTY = 1000000;
@@ -105,7 +106,15 @@ function fmtPrice(n) {
 }
 
 function escapeAttr(s) {
-  return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
+
+function totalQty() {
+  return Object.values(cart).reduce((a, b) => a + b, 0);
+}
+
+function totalSum() {
+  return products.reduce((sum, p) => sum + (cart[p.id] || 0) * (p.price || 0), 0);
 }
 
 function render() {
@@ -133,10 +142,6 @@ function render() {
   document.getElementById('count').textContent = totalQty();
 }
 
-function totalQty() {
-  return Object.values(cart).reduce((a, b) => a + b, 0);
-}
-
 function change(id, n) {
   const next = (cart[id] || 0) + n;
   if (next <= 0) delete cart[id];
@@ -156,9 +161,16 @@ function setQty(id, value) {
 }
 
 function openCart() {
-  const lines = products.filter(p => cart[p.id]).map(p =>
-    `<div class="cartline"><span>${p.name} × ${cart[p.id]}</span><b>${cart[p.id]} ta</b></div>`
-  );
+  const lines = products.filter(p => cart[p.id]).map(p => {
+    const sum = p.price ? `${fmtPrice(p.price * cart[p.id])}` : 'so‘rov asosida';
+    return `<div class="cartline"><span>${p.name} × ${cart[p.id]}</span><b>${sum}</b></div>`;
+  });
+
+  const total = totalSum();
+  if (lines.length && total > 0) {
+    lines.push(`<div class="cartline total"><span>Jami</span><span>${fmtPrice(total)}</span></div>`);
+  }
+
   document.getElementById('cartitems').innerHTML =
     lines.length ? lines.join('') : '<p style="color:#718078">Savatcha hozircha bo‘sh.</p>';
   document.getElementById('overlay').style.display = 'flex';
